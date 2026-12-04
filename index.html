@@ -1510,7 +1510,10 @@
         <section id="tab-estoque" class="table-container stk-wrap" style="display:none;">
           <div class="stk-head">
             <div><h2>📦 Estoque Total — Plataformas</h2><p>Somente produtos da família PLATAFORMA, conforme relatório do Protheus.</p></div>
-            <label class="btn btn-primary" style="cursor:pointer">📥 Importar Excel do Protheus<input id="stock-file" type="file" accept=".xlsx,.xls" style="display:none" onchange="importStock(event)"></label>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <label class="btn btn-secondary" style="cursor:pointer">📋 Importar cadastro REF<input id="ref-file" type="file" accept=".xlsx,.xls,.xlsm" style="display:none" onchange="importRef(event)"></label>
+              <label class="btn btn-primary" style="cursor:pointer">📥 Importar Excel do Protheus<input id="stock-file" type="file" accept=".xlsx,.xls" style="display:none" onchange="importStock(event)"></label>
+            </div>
           </div>
           <div class="stk-cards">
             <div class="stk-card total"><div class="top"><div class="lbl">Total</div><div class="ico">🏗️</div></div><div class="val" id="stk-total">0</div><div class="pct">Frota de plataformas</div><div class="stk-bar"><i style="width:100%"></i></div></div>
@@ -1528,8 +1531,8 @@
             <select id="stock-f-motor" onchange="renderStock()"><option value="">Diesel e Elétrica</option><option value="DIESEL">Diesel</option><option value="ELETRICA">Elétrica</option></select>
             <button type="button" class="btn btn-secondary btn-small" onclick="clearStockFilters()">Limpar filtros</button>
           </div>
-          <p id="stock-info" class="stk-info">Nenhuma planilha importada nesta sessão.</p>
-          <div class="table-container stk-table-box"><table class="stk-table"><thead><tr><th>Contrato</th><th>Cliente</th><th>Produto</th><th>Descrição</th><th>Lote / N.P.</th><th>Status Protheus</th><th style="text-align:center">Locado</th><th style="text-align:center">Total</th></tr></thead><tbody id="tbody-estoque"></tbody></table></div>
+          <p id="stock-info" class="stk-info">Importe o cadastro REF uma vez e depois o estoque do Protheus. O vínculo é feito pelo patrimônio/lote.</p>
+          <div class="table-container stk-table-box"><table class="stk-table"><thead><tr><th>Contrato</th><th>Cliente</th><th>Produto</th><th>Descrição Protheus</th><th>Lote / N.P.</th><th>Status Protheus</th><th>Série (REF)</th><th>Fabricação</th><th>Modelo</th><th>Fabricante</th><th>Família</th><th style="text-align:center">Locado</th><th style="text-align:center">Total</th></tr></thead><tbody id="tbody-estoque"></tbody></table></div>
         </section>
 
         <!-- Controles -->
@@ -1803,6 +1806,7 @@
         let currentTab = 'ativas';
         let currentFilter = 'todos';
         let stockRows = [];
+        let refMap = new Map();
         let programacoes = [];
 
         // Inicialização
@@ -1836,6 +1840,7 @@
             document.getElementById('session-info').textContent = (isAdmin ? 'Administrador' : 'Visualização + edita Previsão de Saída') + ' • ' + user.email;
             document.querySelector('.container').style.display = 'block';
             await loadData();
+            await loadRef();
             await loadStock();
             await loadProgramacoes();
             await loadPrevisoes();
@@ -3020,11 +3025,56 @@
           const cmp=(x,y)=>String(x||'').localeCompare(String(y||''),'pt-BR',{numeric:true,sensitivity:'base'});
           return [...mapa.values()].sort((a,b)=>cmp(a.cliente,b.cliente)||cmp(a.contrato,b.contrato)||cmp(a.lote,b.lote));
         }
+        const normRef = v => String(v ?? '').trim().toUpperCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+        const cleanRefKey = v => String(v ?? '').trim().replace(/\\s+/g,'');
+        function refDate(v){
+          if(!v) return '';
+          if(v instanceof Date && !isNaN(v)) return v.toLocaleDateString('pt-BR');
+          if(typeof v==='number' && v>20000 && v<80000){ const d=XLSX.SSF.parse_date_code(v); return d?new Date(d.y,d.m-1,d.d).toLocaleDateString('pt-BR'):''; }
+          const d=new Date(v); return !isNaN(d)?d.toLocaleDateString('pt-BR'):String(v);
+        }
+        async function loadRef(){
+          const {data,error}=await supabaseClient.from('cadastro_ref').select('*');
+          if(error){ console.warn('Cadastro REF ainda não configurado:',error.message); refMap=new Map(); return; }
+          refMap=new Map((data||[]).map(r=>[cleanRefKey(r.patrimonio),r]));
+        }
+        async function importRef(event){
+          if(!isAdmin){alert('Somente o administrador pode importar o cadastro REF.');event.target.value='';return;}
+          const file=event.target.files && event.target.files[0]; if(!file) return;
+          try{
+            const buf=await file.arrayBuffer();
+            const book=XLSX.read(buf,{type:'array',cellDates:true});
+            const sheetName=book.SheetNames.find(n=>normRef(n)==='REF') || book.SheetNames[0];
+            const raw=XLSX.utils.sheet_to_json(book.Sheets[sheetName],{header:1,defval:''});
+            const hi=raw.findIndex(row=>row.some(c=>['PATRIMONIO/LOTE','PATRIMONIO LOTE'].includes(normRef(c))) && row.some(c=>normRef(c)==='DESCRICAO'));
+            if(hi<0) throw new Error('Não encontrei os cabeçalhos PATRIMÔNIO/LOTE e DESCRICAO na aba REF.');
+            const h=raw[hi].map(normRef), ix=k=>h.findIndex(x=>x===normRef(k));
+            const iPat=ix('PATRIMÔNIO/LOTE'), iDesc=ix('DESCRICAO'), iSerie=ix('Nº DE SERIE'), iFab=ix('FABRICAÇÃO'), iModelo=ix('MODELO'), iMarca=ix('FABRICANTE'), iFamilia=ix('FAMILIA'), iPreco=ix('PREÇO DE AQUISIÇÃO'), iBaixa=ix('BAIXA DE ATIVO');
+            if(iPat<0) throw new Error('Coluna PATRIMÔNIO/LOTE não encontrada.');
+            const rows=raw.slice(hi+1).map(r=>{
+              const patrimonio=cleanRefKey(r[iPat]);
+              if(!patrimonio) return null;
+              const preco=r[iPreco];
+              return {patrimonio,descricao_ref:String(r[iDesc]??''),numero_serie:String(r[iSerie]??''),fabricacao:refDate(r[iFab]),modelo:String(r[iModelo]??''),fabricante:String(r[iMarca]??''),familia:String(r[iFamilia]??''),preco_aquisicao:preco===''?null:Number(preco)||null,baixa_ativo:String(r[iBaixa]??'')};
+            }).filter(Boolean);
+            const unique=[...new Map(rows.map(r=>[r.patrimonio,r])).values()];
+            if(!unique.length) throw new Error('Nenhum patrimônio válido encontrado na aba REF.');
+            document.getElementById('stock-info').textContent='Salvando cadastro REF: '+unique.length+' máquinas...';
+            for(let i=0;i<unique.length;i+=300){
+              const {error}=await supabaseClient.from('cadastro_ref').upsert(unique.slice(i,i+300),{onConflict:'patrimonio'});
+              if(error) throw error;
+            }
+            await loadRef(); renderStock();
+            document.getElementById('stock-info').textContent=`Cadastro REF carregado: ${refMap.size} patrimônios. O cruzamento será feito pelo lote/N.P.`;
+            alert('Cadastro REF vinculado! '+unique.length+' patrimônios importados.');
+          }catch(err){alert('Erro ao importar cadastro REF: '+err.message+'\\nConfira a tabela cadastro_ref e as permissões do Supabase.');}
+          event.target.value='';
+        }
         async function loadStock(){
           const {data,error}=await supabaseClient.from('estoque_protheus').select('*').order('cliente').order('contrato');
           if(error){console.warn('Estoque ainda não configurado:',error.message); document.getElementById('stock-info').textContent='Configure a tabela de estoque no Supabase para carregar os dados.'; stockRows=[]; renderStock(); return;}
           stockRows=dedupeStockPorNP((data||[]).filter(r=>String(r.lote??'').trim()!=='').map(r=>({produto:r.produto,descricao:r.descricao,lote:r.lote,status:r.status,locado:Number(r.locado)||0,total:Number(r.total)||0,contrato:r.contrato,cliente:r.cliente})));
-          document.getElementById('stock-info').textContent=stockRows.length?`Estoque salvo no Supabase: ${stockRows.length} registros da família PLATAFORMA.`:'Nenhum estoque importado ainda.';
+          document.getElementById('stock-info').textContent=stockRows.length?`Estoque salvo no Supabase: ${stockRows.length} registros da família PLATAFORMA. Cadastro REF: ${refMap.size} patrimônios.`:'Nenhum estoque importado ainda.';
           renderStock();
           renderDailyBoard();
         }
@@ -3114,7 +3164,10 @@
             return `<span class="stk-status ${cls}">${esc(st)||'-'}</span>`;
           };
           renderDailyBoard();
-          document.getElementById('tbody-estoque').innerHTML=rows.map(r=>`<tr><td class="contrato">${esc(r.contrato)||'-'}</td><td class="cli">${esc(r.cliente)||'-'}</td><td class="prod">${esc(r.produto)}</td><td class="desc">${esc(r.descricao)}</td><td class="np-cell">${esc(r.lote)}${renderNPBadge(r.lote)}</td><td>${statusBadge(r.status)}</td><td class="num">${r.locado}</td><td class="num">${r.total}</td></tr>`).join('')||'<tr><td colspan="8" class="stk-empty"><b>📭</b>Nenhum registro para mostrar.</td></tr>';
+          document.getElementById('tbody-estoque').innerHTML=rows.map(r=>{
+            const ref=refMap.get(String(r.lote??'').trim().replace(/\\s+/g,''))||{};
+            return `<tr><td class="contrato">${esc(r.contrato)||'-'}</td><td class="cli">${esc(r.cliente)||'-'}</td><td class="prod">${esc(r.produto)}</td><td class="desc" title="${esc(ref.descricao_ref)}">${esc(r.descricao)}</td><td class="np-cell">${esc(r.lote)}${renderNPBadge(r.lote)}</td><td>${statusBadge(r.status)}</td><td>${esc(ref.numero_serie)||'-'}</td><td>${esc(ref.fabricacao)||'-'}</td><td>${esc(ref.modelo)||'-'}</td><td>${esc(ref.fabricante)||'-'}</td><td>${esc(ref.familia)||'-'}</td><td class="num">${r.locado}</td><td class="num">${r.total}</td></tr>`;
+          }).join('')||'<tr><td colspan="15" class="stk-empty"><b>📭</b>Nenhum registro para mostrar.</td></tr>';
         }
 
         // Filtros
