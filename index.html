@@ -1356,7 +1356,7 @@
 
         /* ===== Controle independente de OS, despesas e pagamentos ===== */
         .finance-wrap { padding:26px; overflow:visible !important; }
-        body.viewer .finance-actions, body.viewer .finance-row-actions { display:none !important; }
+        body.viewer .finance-actions, body.viewer .finance-row-actions, body.viewer .finance-machine-actions button:nth-child(n+2) { display:none !important; }
         .finance-head { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:22px 24px; margin:-26px -26px 22px; color:#fff; background:linear-gradient(120deg,var(--navy) 0%,var(--navy2) 65%,var(--blue) 100%); border-bottom:4px solid var(--yellow); border-radius:16px 16px 0 0; }
         .finance-head h2 { color:#fff; font:700 21px 'Poppins',sans-serif; margin:0; }
         .finance-head p { color:rgba(255,255,255,.82); font-size:13px; margin-top:5px; max-width:760px; }
@@ -1384,7 +1384,8 @@
         .finance-pill.ok { background:#e3f7ee; color:#0a7a3e; }
         .finance-pill.warn { background:#fff4d6; color:#805b00; }
         .finance-pill.bad { background:#fde9ea; color:#b42318; }
-        .finance-machine-actions { display:flex; gap:6px; align-items:center; }
+        .finance-machine-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+        .finance-maint-cost { display:inline-block; color:var(--navy); font:700 13px 'Poppins',sans-serif; white-space:nowrap; }
         .finance-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }
         .finance-form-grid .full { grid-column:1 / -1; }
         .finance-note { padding:11px 13px; background:#f3f6fb; border:1px solid #dfe6f2; border-radius:9px; color:#445; font-size:12px; margin-bottom:14px; }
@@ -1394,6 +1395,7 @@
         .finance-detail-section { margin-top:20px; }
         .finance-detail-section h3 { color:var(--navy); margin:0 0 9px; font:700 16px 'Poppins',sans-serif; }
         .finance-row-actions { display:flex; flex-wrap:wrap; gap:5px; }
+        .finance-field-hidden { display:none !important; }
         @media(max-width:900px){ .finance-kpis{grid-template-columns:repeat(2,minmax(0,1fr));} .finance-wrap{padding:16px;} .finance-head{margin:-16px -16px 16px;padding:18px 16px;} }
         @media(max-width:600px){ .finance-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;} .finance-kpi{padding:12px;} .finance-kpi .value{font-size:20px;} .finance-head h2{font-size:18px;} .finance-actions{width:100%;} .finance-actions .btn{flex:1;justify-content:center;} .finance-form-grid{grid-template-columns:1fr;} .finance-form-grid .full{grid-column:auto;} }
 
@@ -1593,13 +1595,13 @@
           <div class="finance-kpis">
             <div class="finance-kpi"><div class="label">Máquinas acompanhadas</div><div class="value" id="fin-kpi-machines">0</div></div>
             <div class="finance-kpi"><div class="label">Custo registrado</div><div class="value" id="fin-kpi-total">R$ 0,00</div></div>
-            <div class="finance-kpi"><div class="label">Pagamento pendente</div><div class="value" id="fin-kpi-pending">R$ 0,00</div></div>
-            <div class="finance-kpi"><div class="label">Códigos a conferir no Protheus</div><div class="value" id="fin-kpi-check">0</div></div>
+            <div class="finance-kpi"><div class="label">Pagamento pendente (terceiros / solicitações)</div><div class="value" id="fin-kpi-pending">R$ 0,00</div></div>
+            <div class="finance-kpi"><div class="label">Itens aguardando OK no Protheus</div><div class="value" id="fin-kpi-check">0</div></div>
           </div>
-          <div class="finance-note"><strong>Como funciona:</strong> lance o código Protheus informado na SC/ORG/SA. Depois, consulte a OS no Protheus, confira a lista <strong>Insumos Realizados</strong> e registre se o código consta ou não. O pagamento e a conferência da OS são controles separados; a OS do Protheus não é encerrada por este sistema.</div>
+          <div class="finance-note"><strong>Como funciona:</strong> itens retirados do estoque do almoxarifado entram somente no custo da máquina, sem pagamento pendente e sem conferência. Para serviço de terceiro, compra de peça por Solicitação ou Regularização, confira o código exibido na lista <strong>Insumos Realizados</strong> da OS no Protheus e clique em <strong>Marcar OK</strong>. O acompanhamento financeiro não encerra a OS no Protheus.</div>
           <div class="finance-toolbar">
             <input id="fin-search" type="search" placeholder="Buscar por N.P., equipamento, cliente ou OS..." oninput="renderFinanceControl()">
-            <select id="fin-filter" onchange="renderFinanceControl()"><option value="todas">Todas as máquinas</option><option value="pendente">Com pagamento pendente</option><option value="conferencia">Com código a conferir</option><option value="divergencia">Código não localizado na OS</option></select>
+            <select id="fin-filter" onchange="renderFinanceControl()"><option value="todas">Todas as máquinas</option><option value="pendente">Com pagamento pendente</option><option value="conferencia">Com código a conferir</option></select>
           </div>
           <div class="finance-table-box"><table class="finance-table"><thead><tr><th>N.P.</th><th>Equipamento</th><th>Cliente / Obra</th><th>OS cadastradas</th><th>Custo total</th><th>Pagamento pendente</th><th>Conferências pendentes</th><th>Controle</th></tr></thead><tbody id="finance-machine-rows"><tr><td colspan="8" style="text-align:center;padding:24px">Carregando controle financeiro...</td></tr></tbody></table></div>
         </section>
@@ -1626,6 +1628,7 @@
                         <th>N.P.</th>
                         <th>Data Entrada</th>
                         <th>Dias em Manutenção</th>
+                        <th>Custo acumulado (R$)</th>
                         <th>Técnico</th>
                         <th>Situação</th>
                         <th>Data Prevista</th>
@@ -1913,6 +1916,7 @@
             await loadStock();
             await loadProgramacoes();
             await loadPrevisoes();
+            await loadFinanceControl();
             setTodayAsDefault();
             setProgramDateToday();
             render();
@@ -2273,12 +2277,17 @@
                 }
                 
                 const diasPrazoText = diasPrazo < 0 ? `${diasPrazo} dias` : `${diasPrazo} dias`;
+                const financeCostInfo = typeof financeCostSummaryForNP === 'function' ? financeCostSummaryForNP(machine.np) : {machineId:null,total:0};
+                const financeCostCell = financeCostInfo.machineId
+                    ? `<strong class="finance-maint-cost">${financeMoney(financeCostInfo.total)}</strong><div class="finance-muted"><button type="button" class="btn btn-secondary btn-small" onclick="openFinanceMachineDetail(${financeCostInfo.machineId})">Ver custos</button></div>`
+                    : `<strong class="finance-maint-cost">${financeMoney(0)}</strong><div class="finance-muted"><button type="button" class="btn btn-secondary btn-small" onclick="openFinanceMachineFromMaintenance(decodeURIComponent('${encodeURIComponent(machine.np)}'),decodeURIComponent('${encodeURIComponent(descreverNP(machine.np))}'))">Adicionar ao controle</button></div>`;
                 
                 return `
                     <tr class="${rowClass}">
                         <td class="np-cell">${escapeHtml(machine.np)}${renderNPBadge(machine.np)}</td>
                         <td>${formatDate(machine.dataEntrada)}</td>
                         <td><strong>${diasManutencao}</strong> dias</td>
+                        <td>${financeCostCell}</td>
                         <td>${escapeHtml(machine.tecnico)}</td>
                         <td>${escapeHtml(machine.situacao)}</td>
                         <td>${formatDate(machine.dataPrevista)}</td>
@@ -3434,7 +3443,7 @@
 <!-- Modais do Controle de Custos, OS e Pagamentos -->
 <div id="finance-machine-modal" class="modal">
   <div class="modal-content" style="max-width:700px">
-    <div class="modal-header"><h2>＋ Adicionar máquina ao controle</h2><button class="close-btn" type="button" onclick="closeFinanceModal('finance-machine-modal')">&times;</button></div>
+    <div class="modal-header"><h2 id="fin-machine-modal-title">＋ Adicionar máquina ao controle</h2><button class="close-btn" type="button" onclick="closeFinanceModal('finance-machine-modal')">&times;</button></div>
     <form onsubmit="saveFinanceMachine(event)">
       <div class="finance-form-grid">
         <div class="form-group"><label>N.P. / Patrimônio *</label><input id="fin-machine-np" required placeholder="Ex.: 027.0012.005"></div>
@@ -3449,7 +3458,7 @@
 
 <div id="finance-os-modal" class="modal">
   <div class="modal-content" style="max-width:760px">
-    <div class="modal-header"><h2>＋ Cadastrar Ordem de Serviço</h2><button class="close-btn" type="button" onclick="closeFinanceModal('finance-os-modal')">&times;</button></div>
+    <div class="modal-header"><h2 id="fin-os-modal-title">＋ Cadastrar Ordem de Serviço</h2><button class="close-btn" type="button" onclick="closeFinanceModal('finance-os-modal')">&times;</button></div>
     <form onsubmit="saveFinanceOS(event)">
       <div class="finance-form-grid">
         <div class="form-group full"><label>Máquina / N.P. *</label><select id="fin-os-machine" required></select></div>
@@ -3468,25 +3477,25 @@
 
 <div id="finance-cost-modal" class="modal">
   <div class="modal-content" style="max-width:850px">
-    <div class="modal-header"><h2>＋ Lançar despesa / regularização</h2><button class="close-btn" type="button" onclick="closeFinanceModal('finance-cost-modal')">&times;</button></div>
-    <div class="finance-note">Cadastre uma linha para cada código/peça ou serviço informado na Solicitação ou Regularização. Assim a conferência no Protheus fica individual por item.</div>
+    <div class="modal-header"><h2 id="fin-cost-modal-title">＋ Lançar despesa / regularização</h2><button class="close-btn" type="button" onclick="closeFinanceModal('finance-cost-modal')">&times;</button></div>
+    <div class="finance-note" id="fin-cost-guidance">Cadastre uma linha para cada item ou serviço. Para item retirado do estoque do almoxarifado, selecione a opção específica: ele entra no custo da máquina e é conferido pelo código em Insumos Realizados, sem gerar compra, regularização ou chamado de pagamento.</div>
     <form onsubmit="saveFinanceCost(event)">
       <div class="finance-form-grid">
         <div class="form-group full"><label>Máquina / N.P. *</label><select id="fin-cost-machine" required onchange="populateFinanceCostOrders()"></select></div>
         <div class="form-group"><label>OS relacionada *</label><select id="fin-cost-order" required><option value="">Selecione a máquina primeiro</option></select></div>
-        <div class="form-group"><label>Tipo da despesa *</label><select id="fin-cost-type"><option>Retirada do almoxarifado</option><option>Compra de peça</option><option>Serviço terceirizado</option><option>Reparo de componente</option><option>Outros</option></select></div>
-        <div class="form-group"><label>Necessidade *</label><select id="fin-cost-necessity"><option>Solicitação</option><option>Regularização</option></select></div>
-        <div class="form-group"><label>Código Protheus enviado *</label><input id="fin-cost-code" required placeholder="Código que consta na SC/ORG/SA"></div>
-        <div class="form-group full"><label>Descrição da peça / serviço *</label><input id="fin-cost-description" required placeholder="Descrição conforme solicitação ou regularização"></div>
+        <div class="form-group"><label>Tipo da despesa *</label><select id="fin-cost-type" onchange="updateFinanceCostTypeFields()"><option value="Item do almoxarifado (estoque)">Item do almoxarifado (estoque, sem compra/regularização)</option><option value="Compra de peça">Compra de peça</option><option value="Serviço terceirizado">Serviço terceirizado</option><option value="Reparo de componente">Reparo de componente</option><option value="Outros">Outros</option></select></div>
+        <div class="form-group" id="fin-cost-necessity-group"><label>Necessidade *</label><select id="fin-cost-necessity"><option>Solicitação</option><option>Regularização</option><option value="Estoque" hidden>Estoque</option></select></div>
+        <div class="form-group"><label id="fin-cost-code-label">Código informado na solicitação / regularização *</label><input id="fin-cost-code" required placeholder="Código informado na SC/ORG/SA"></div>
+        <div class="form-group full"><label>Descrição da peça / serviço *</label><input id="fin-cost-description" required placeholder="Descrição conforme solicitação, regularização ou item do estoque"></div>
         <div class="form-group"><label>Quantidade *</label><input id="fin-cost-quantity" type="number" min="0.001" step="0.001" value="1" required></div>
         <div class="form-group"><label>Valor unitário (R$) *</label><input id="fin-cost-unit" type="number" min="0" step="0.01" required placeholder="0.00"></div>
         <div class="form-group"><label>Fornecedor / Terceiro</label><input id="fin-cost-supplier" placeholder="Nome do fornecedor / prestador"></div>
         <div class="form-group"><label>Data da despesa</label><input id="fin-cost-date" type="date" required></div>
-        <div class="form-group"><label>SC</label><input id="fin-cost-sc" placeholder="Número da SC"></div>
-        <div class="form-group"><label>ORG</label><input id="fin-cost-org" placeholder="Número da ORG"></div>
-        <div class="form-group"><label>SA</label><input id="fin-cost-sa" placeholder="Número da SA"></div>
-        <div class="form-group"><label>Chamado aberto pelo almoxarifado</label><input id="fin-cost-ticket" placeholder="Número do chamado para pagamento"></div>
-        <div class="form-group"><label>Situação do pagamento</label><select id="fin-cost-payment"><option>Não solicitado</option><option>Chamado aberto</option><option>Em aprovação</option><option>Aprovado</option><option>Pago</option><option>Pendente / devolvido</option></select></div>
+        <div class="form-group finance-paid-fields"><label>SC</label><input id="fin-cost-sc" placeholder="Número da SC"></div>
+        <div class="form-group finance-paid-fields"><label>ORG</label><input id="fin-cost-org" placeholder="Número da ORG"></div>
+        <div class="form-group finance-paid-fields"><label>SA</label><input id="fin-cost-sa" placeholder="Número da SA"></div>
+        <div class="form-group finance-paid-fields"><label>Chamado aberto pelo almoxarifado</label><input id="fin-cost-ticket" placeholder="Número do chamado para pagamento"></div>
+        <div class="form-group finance-paid-fields" id="fin-cost-payment-group"><label>Situação do pagamento</label><select id="fin-cost-payment"><option>Não solicitado</option><option>Chamado aberto</option><option>Em aprovação</option><option>Aprovado</option><option>Pago</option><option>Pendente / devolvido</option><option value="Não aplicável">Não aplicável</option></select></div>
         <div class="form-group"><label>Responsável pelo lançamento</label><input id="fin-cost-responsible" placeholder="Nome"></div>
         <div class="form-group full"><label>Observações</label><textarea id="fin-cost-notes" placeholder="Informações da regularização, solicitação ou chamado"></textarea></div>
       </div>
@@ -3499,11 +3508,11 @@
   <div class="modal-content">
     <div class="modal-header"><div><h2>Controle financeiro da máquina</h2><div id="fin-detail-title" class="finance-muted"></div></div><button class="close-btn" type="button" onclick="closeFinanceModal('finance-detail-modal')">&times;</button></div>
     <div class="finance-detail-head">
-      <div class="finance-note" style="margin:0;flex:1">A conferência de código é manual: compare o código enviado na solicitação/regularização com a coluna <strong>Código</strong> em <strong>Insumos Realizados</strong> na OS do Protheus. O sistema registra o resultado, mas não acessa o Protheus automaticamente.</div>
+      <div class="finance-note" style="margin:0;flex:1">Para serviços de terceiros e itens de compra por Solicitação / Regularização, confira o código exibido na coluna <strong>Insumos Realizados</strong> da OS no Protheus e clique em <strong>Marcar OK</strong>. Itens retirados do estoque do almoxarifado não exigem conferência nem controle de pagamento.</div>
       <div class="finance-actions"><button class="btn btn-secondary" type="button" onclick="openFinanceOSModal(financeCurrentMachineId)">＋ Nova OS</button><button class="btn btn-primary" type="button" onclick="openFinanceCostModal(financeCurrentMachineId)">＋ Lançar despesa</button></div>
     </div>
-    <div class="finance-detail-section"><h3>Ordens de Serviço</h3><div class="finance-table-box"><table class="finance-table"><thead><tr><th>OS Protheus</th><th>Tipo</th><th>Cliente / Origem</th><th>Abertura</th><th>Situação</th></tr></thead><tbody id="fin-detail-os-rows"></tbody></table></div></div>
-    <div class="finance-detail-section"><h3>Despesas, regularizações e pagamentos</h3><div class="finance-table-box"><table class="finance-table"><thead><tr><th>Data</th><th>OS</th><th>Necessidade</th><th>Código enviado</th><th>Descrição</th><th>Total</th><th>SC / ORG / SA</th><th>Chamado / Pagamento</th><th>Conferência Protheus</th><th>Ações</th></tr></thead><tbody id="fin-detail-cost-rows"></tbody></table></div></div>
+    <div class="finance-detail-section"><h3>Ordens de Serviço</h3><div class="finance-table-box"><table class="finance-table"><thead><tr><th>OS Protheus</th><th>Tipo</th><th>Cliente / Origem</th><th>Abertura</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="fin-detail-os-rows"></tbody></table></div></div>
+    <div class="finance-detail-section"><h3>Despesas, regularizações e pagamentos</h3><div class="finance-table-box"><table class="finance-table"><thead><tr><th>Data</th><th>OS</th><th>Necessidade</th><th>Código Protheus / item</th><th>Descrição</th><th>Total</th><th>SC / ORG / SA</th><th>Chamado / Pagamento</th><th>Conferência Protheus</th><th>Ações</th></tr></thead><tbody id="fin-detail-cost-rows"></tbody></table></div></div>
     <div class="form-actions"><button class="btn btn-secondary" type="button" onclick="closeFinanceModal('finance-detail-modal')">Fechar</button></div>
   </div>
 </div>
@@ -3513,12 +3522,48 @@ let financeMachines = [];
 let financeOrders = [];
 let financeCosts = [];
 let financeCurrentMachineId = null;
+let financeEditingMachineId = null;
+let financeEditingOSId = null;
+let financeEditingCostId = null;
 const financeMoney = n => Number(n || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const financeEsc = v => escapeHtml(v == null ? '' : String(v));
 const financeCodeNorm = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const financeNPNorm = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function financeCostSummaryForNP(np){
+  const machine=financeMachines.find(m=>financeNPNorm(m.np)===financeNPNorm(np));
+  if(!machine)return {machineId:null,total:0};
+  return {machineId:Number(machine.id),total:financeCosts.filter(c=>Number(c.machine_id)===Number(machine.id)).reduce((sum,c)=>sum+Number(c.total_cost||0),0)};
+}
+function openFinanceMachineFromMaintenance(np,description){
+  const tab=document.querySelector('.tab[onclick*="switchTab(\'custos\')"]');
+  if(tab)tab.click();
+  openFinanceMachineModal(np,description);
+}
+const financeIsStockItem = x => ['Item do almoxarifado (estoque)', 'Retirada do almoxarifado'].includes(typeof x === 'string' ? x : x?.cost_type);
+const financeNeedsProtheusCheck = x => {
+  if (financeIsStockItem(x)) return false;
+  const type = String(x?.cost_type || '').toLowerCase();
+  const necessity = String(x?.necessity || '').toLowerCase();
+  return type.includes('serviço terceirizado') || ['solicitação', 'regularização'].includes(necessity);
+};
+function updateFinanceCostTypeFields(){
+  const stock=financeIsStockItem(document.getElementById('fin-cost-type')?.value);
+  document.getElementById('fin-cost-necessity-group')?.classList.toggle('finance-field-hidden',stock);
+  document.querySelectorAll('#finance-cost-modal .finance-paid-fields').forEach(el=>el.classList.toggle('finance-field-hidden',stock));
+  const label=document.getElementById('fin-cost-code-label');
+  const code=document.getElementById('fin-cost-code');
+  const guidance=document.getElementById('fin-cost-guidance');
+  if(label) label.textContent=stock?'Código do item no Protheus *':'Código informado na solicitação / regularização *';
+  if(code) code.placeholder=stock?'Código do material retirado do almoxarifado':'Código informado na SC/ORG/SA';
+  if(guidance) guidance.textContent=stock?'Este lançamento é somente a saída/consumo de material que já estava no estoque do almoxarifado. Informe o código do material, quantidade e custo unitário para compor o custo da máquina. Não serão exigidos SC, ORG, SA, chamado, pagamento ou conferência no Protheus.':'Cadastre uma linha para cada serviço de terceiro ou peça por Solicitação / Regularização. O código informado ficará visível para conferência em Insumos Realizados; depois clique em Marcar OK. O chamado e o pagamento ficam acompanhados separadamente.';
+  const need=document.getElementById('fin-cost-necessity');
+  const payment=document.getElementById('fin-cost-payment');
+  if(stock){if(need)need.value='Estoque';if(payment)payment.value='Não aplicável';}
+  else {if(need?.value==='Estoque')need.value='Solicitação';if(payment?.value==='Não aplicável')payment.value='Não solicitado';}
+}
 function financePill(status){
   const s=String(status||'');
-  const cls=(s==='Consta na OS'||s==='Pago'||s==='Concluída')?'ok':(s==='Não consta na OS'||s==='Pendente / devolvido')?'bad':(s==='A conferir'||s==='Não solicitado'||s==='Chamado aberto'||s==='Aguardando pagamento')?'warn':'';
+  const cls=(s==='OK'||s==='Consta na OS'||s==='Pago'||s==='Concluída')?'ok':(s==='Não consta na OS'||s==='Pendente / devolvido')?'bad':(s==='A conferir'||s==='Aguardando OK'||s==='Não solicitado'||s==='Chamado aberto'||s==='Aguardando pagamento')?'warn':'';
   return `<span class="finance-pill ${cls}">${financeEsc(s||'A conferir')}</span>`;
 }
 function closeFinanceModal(id){document.getElementById(id).classList.remove('active');}
@@ -3535,11 +3580,12 @@ async function loadFinanceControl(){
   }
   financeMachines=m.data||[]; financeOrders=o.data||[]; financeCosts=c.data||[];
   renderFinanceControl();
+  if(document.getElementById('tbody-ativas')) renderAtivas();
 }
 function renderFinanceControl(){
   const total=financeCosts.reduce((a,x)=>a+Number(x.total_cost||0),0);
-  const pending=financeCosts.filter(x=>x.payment_status!=='Pago').reduce((a,x)=>a+Number(x.total_cost||0),0);
-  const toCheck=financeCosts.filter(x=>(x.protheus_check_status||'A conferir')==='A conferir').length;
+  const pending=financeCosts.filter(x=>!financeIsStockItem(x)&&x.payment_status!=='Pago').reduce((a,x)=>a+Number(x.total_cost||0),0);
+  const toCheck=financeCosts.filter(x=>financeNeedsProtheusCheck(x)&&(x.protheus_check_status||'A conferir')!=='Consta na OS').length;
   document.getElementById('fin-kpi-machines').textContent=financeMachines.length;
   document.getElementById('fin-kpi-total').textContent=financeMoney(total);
   document.getElementById('fin-kpi-pending').textContent=financeMoney(pending);
@@ -3551,9 +3597,8 @@ function renderFinanceControl(){
     const costs=financeCosts.filter(x=>Number(x.machine_id)===Number(m.id));
     const text=[m.np,m.description,m.customer, ...os.map(x=>x.os_number)].join(' ').toLowerCase();
     if(q&&!text.includes(q)) return false;
-    if(f==='pendente'&&!costs.some(x=>x.payment_status!=='Pago')) return false;
-    if(f==='conferencia'&&!costs.some(x=>(x.protheus_check_status||'A conferir')==='A conferir')) return false;
-    if(f==='divergencia'&&!costs.some(x=>x.protheus_check_status==='Não consta na OS')) return false;
+    if(f==='pendente'&&!costs.some(x=>!financeIsStockItem(x)&&x.payment_status!=='Pago')) return false;
+    if(f==='conferencia'&&!costs.some(x=>financeNeedsProtheusCheck(x)&&(x.protheus_check_status||'A conferir')!=='Consta na OS')) return false;
     return true;
   });
   const tbody=document.getElementById('finance-machine-rows');
@@ -3561,10 +3606,10 @@ function renderFinanceControl(){
     const os=financeOrders.filter(x=>Number(x.machine_id)===Number(m.id));
     const costs=financeCosts.filter(x=>Number(x.machine_id)===Number(m.id));
     const sum=costs.reduce((a,x)=>a+Number(x.total_cost||0),0);
-    const due=costs.filter(x=>x.payment_status!=='Pago').reduce((a,x)=>a+Number(x.total_cost||0),0);
-    const check=costs.filter(x=>(x.protheus_check_status||'A conferir')==='A conferir').length;
+    const due=costs.filter(x=>!financeIsStockItem(x)&&x.payment_status!=='Pago').reduce((a,x)=>a+Number(x.total_cost||0),0);
+    const check=costs.filter(x=>financeNeedsProtheusCheck(x)&&(x.protheus_check_status||'A conferir')!=='Consta na OS').length;
     const osLabels=[...new Set(os.map(x=>x.order_type))].join(', ')||'Nenhuma OS';
-    return `<tr><td><strong>${financeEsc(m.np)}</strong></td><td>${financeEsc(m.description||'-')}<div class="finance-muted">${costs.length} lançamento(s)</div></td><td>${financeEsc(m.customer||'-')}</td><td><strong>${os.length}</strong><div class="finance-muted">${financeEsc(osLabels)}</div></td><td class="money">${financeMoney(sum)}</td><td>${financeMoney(due)}</td><td>${check?financePill(String(check)+' a conferir'):financePill('Em dia')}</td><td><div class="finance-machine-actions"><button class="btn btn-secondary btn-small" type="button" onclick="openFinanceMachineDetail(${Number(m.id)})">Abrir controle</button></div></td></tr>`;
+    return `<tr><td><strong>${financeEsc(m.np)}</strong></td><td>${financeEsc(m.description||'-')}<div class="finance-muted">${costs.length} lançamento(s)</div></td><td>${financeEsc(m.customer||'-')}</td><td><strong>${os.length}</strong><div class="finance-muted">${financeEsc(osLabels)}</div></td><td class="money">${financeMoney(sum)}</td><td>${financeMoney(due)}</td><td>${check?financePill(String(check)+' a conferir'):financePill('Em dia')}</td><td><div class="finance-machine-actions"><button class="btn btn-secondary btn-small" type="button" onclick="openFinanceMachineDetail(${Number(m.id)})">Abrir controle</button><button class="btn btn-secondary btn-small" type="button" onclick="editFinanceMachine(${Number(m.id)})">Editar</button><button class="btn btn-danger btn-small" type="button" onclick="deleteFinanceMachine(${Number(m.id)})">Excluir</button></div></td></tr>`;
   }).join('')||'<tr><td colspan="8" style="text-align:center;padding:28px;color:#676879">Nenhuma máquina cadastrada neste controle. Use “Adicionar máquina” para começar.</td></tr>';
 }
 function populateFinanceMachineSelect(id){
@@ -3572,39 +3617,93 @@ function populateFinanceMachineSelect(id){
   ['fin-os-machine','fin-cost-machine'].forEach(elid=>{const el=document.getElementById(elid); if(el){el.innerHTML=opts; if(id)el.value=String(id);}});
   populateFinanceCostOrders();
 }
-function openFinanceMachineModal(){
+function openFinanceMachineModal(np='',description=''){
   if(!isAdmin)return alert('Somente o administrador pode cadastrar máquinas.');
-  document.getElementById('fin-machine-np').value='';document.getElementById('fin-machine-description').value='';document.getElementById('fin-machine-customer').value='';document.getElementById('fin-machine-notes').value='';
+  financeEditingMachineId=null;
+  document.getElementById('fin-machine-modal-title').textContent='＋ Adicionar máquina ao controle';
+  document.getElementById('fin-machine-np').value=np||'';document.getElementById('fin-machine-description').value=description||'';document.getElementById('fin-machine-customer').value='';document.getElementById('fin-machine-notes').value='';
+  document.getElementById('finance-machine-modal').classList.add('active');
+}
+function editFinanceMachine(id){
+  if(!isAdmin)return alert('Somente o administrador pode editar máquinas.');
+  const m=financeMachines.find(x=>Number(x.id)===Number(id));if(!m)return;
+  financeEditingMachineId=Number(id);
+  document.getElementById('fin-machine-modal-title').textContent='Editar máquina do controle';
+  document.getElementById('fin-machine-np').value=m.np||'';document.getElementById('fin-machine-description').value=m.description||'';document.getElementById('fin-machine-customer').value=m.customer||'';document.getElementById('fin-machine-notes').value=m.notes||'';
   document.getElementById('finance-machine-modal').classList.add('active');
 }
 async function saveFinanceMachine(e){
   e.preventDefault();if(!isAdmin)return;
   const row={np:document.getElementById('fin-machine-np').value.trim(),description:document.getElementById('fin-machine-description').value.trim(),customer:document.getElementById('fin-machine-customer').value.trim()||null,notes:document.getElementById('fin-machine-notes').value.trim()||null};
-  const {data,error}=await supabaseClient.from('finance_machines').insert(row).select().single();
-  if(error)return alert('Não foi possível cadastrar a máquina: '+error.message);
-  closeFinanceModal('finance-machine-modal');await loadFinanceControl();openFinanceMachineDetail(data.id);
+  let error,id;
+  if(financeEditingMachineId){id=financeEditingMachineId;({error}=await supabaseClient.from('finance_machines').update(row).eq('id',id));}
+  else {const r=await supabaseClient.from('finance_machines').insert(row).select().single();error=r.error;id=r.data?.id;}
+  if(error)return alert('Não foi possível salvar a máquina: '+error.message);
+  financeEditingMachineId=null;closeFinanceModal('finance-machine-modal');await loadFinanceControl();if(id)openFinanceMachineDetail(id);
+}
+async function deleteFinanceMachine(id){
+  if(!isAdmin)return alert('Somente o administrador pode excluir máquinas.');
+  const hasOrders=financeOrders.some(o=>Number(o.machine_id)===Number(id));
+  const hasCosts=financeCosts.some(c=>Number(c.machine_id)===Number(id));
+  if(hasOrders||hasCosts)return alert('Esta máquina possui OS ou despesas vinculadas. Para preservar o histórico, exclua primeiro os lançamentos e as OS vinculadas.');
+  if(!confirm('Excluir esta máquina do controle de custos?'))return;
+  const {error}=await supabaseClient.from('finance_machines').delete().eq('id',id);
+  if(error)return alert('Não foi possível excluir a máquina: '+error.message);
+  await loadFinanceControl();
 }
 function openFinanceOSModal(machineId){
   if(!isAdmin)return alert('Somente o administrador pode cadastrar OS.');
   if(!financeMachines.length)return alert('Cadastre uma máquina primeiro.');
+  financeEditingOSId=null;
   populateFinanceMachineSelect(machineId||financeCurrentMachineId||null);
+  const machineSel=document.getElementById('fin-os-machine');machineSel.disabled=false;
+  document.getElementById('fin-os-modal-title').textContent='＋ Cadastrar Ordem de Serviço';
   document.getElementById('fin-os-number').value='';document.getElementById('fin-os-type').value='Interna';document.getElementById('fin-os-customer').value='';document.getElementById('fin-os-date').value=hojeLocal();document.getElementById('fin-os-status').value='Aberta no Protheus';document.getElementById('fin-os-origin').value='';document.getElementById('fin-os-notes').value='';
+  document.getElementById('finance-os-modal').classList.add('active');
+}
+function editFinanceOS(id){
+  if(!isAdmin)return alert('Somente o administrador pode editar OS.');
+  const o=financeOrders.find(x=>Number(x.id)===Number(id));if(!o)return;
+  financeEditingOSId=Number(id);populateFinanceMachineSelect(Number(o.machine_id));
+  const machineSel=document.getElementById('fin-os-machine');machineSel.value=String(o.machine_id);machineSel.disabled=true;
+  document.getElementById('fin-os-modal-title').textContent='Editar Ordem de Serviço';
+  document.getElementById('fin-os-number').value=o.order_number||'';document.getElementById('fin-os-type').value=o.order_type||'Interna';document.getElementById('fin-os-customer').value=o.customer||'';document.getElementById('fin-os-date').value=o.opening_date||hojeLocal();document.getElementById('fin-os-status').value=o.status||'Aberta no Protheus';document.getElementById('fin-os-origin').value=o.origin||'';document.getElementById('fin-os-notes').value=o.notes||'';
   document.getElementById('finance-os-modal').classList.add('active');
 }
 async function saveFinanceOS(e){
   e.preventDefault();if(!isAdmin)return;
   const machineId=Number(document.getElementById('fin-os-machine').value);if(!machineId)return alert('Selecione a máquina.');
   const row={machine_id:machineId,order_number:document.getElementById('fin-os-number').value.trim(),order_type:document.getElementById('fin-os-type').value,customer:document.getElementById('fin-os-customer').value.trim()||null,opening_date:document.getElementById('fin-os-date').value,status:document.getElementById('fin-os-status').value,origin:document.getElementById('fin-os-origin').value.trim()||null,notes:document.getElementById('fin-os-notes').value.trim()||null};
-  const {error}=await supabaseClient.from('finance_orders').insert(row);
+  let error;
+  if(financeEditingOSId)({error}=await supabaseClient.from('finance_orders').update(row).eq('id',financeEditingOSId));
+  else ({error}=await supabaseClient.from('finance_orders').insert(row));
   if(error)return alert('Não foi possível salvar a OS: '+error.message);
+  financeEditingOSId=null;document.getElementById('fin-os-machine').disabled=false;
   closeFinanceModal('finance-os-modal');await loadFinanceControl();openFinanceMachineDetail(machineId);
 }
-function openFinanceCostModal(machineId){
+async function deleteFinanceOS(id){
+  if(!isAdmin)return alert('Somente o administrador pode excluir OS.');
+  if(financeCosts.some(c=>Number(c.order_id)===Number(id)))return alert('Esta OS possui despesas vinculadas. Edite ou exclua as despesas antes de excluir a OS.');
+  if(!confirm('Excluir esta OS do controle?'))return;
+  const {error}=await supabaseClient.from('finance_orders').delete().eq('id',id);
+  if(error)return alert('Não foi possível excluir a OS: '+error.message);
+  await loadFinanceControl();if(financeCurrentMachineId)openFinanceMachineDetail(financeCurrentMachineId);
+}
+function openFinanceCostModal(machineId,costId){
   if(!isAdmin)return alert('Somente o administrador pode lançar despesas.');
   if(!financeMachines.length)return alert('Cadastre uma máquina primeiro.');
+  financeEditingCostId=costId?Number(costId):null;
   populateFinanceMachineSelect(machineId||financeCurrentMachineId||null);
-  document.getElementById('fin-cost-code').value='';document.getElementById('fin-cost-description').value='';document.getElementById('fin-cost-quantity').value='1';document.getElementById('fin-cost-unit').value='';document.getElementById('fin-cost-supplier').value='';document.getElementById('fin-cost-date').value=hojeLocal();document.getElementById('fin-cost-sc').value='';document.getElementById('fin-cost-org').value='';document.getElementById('fin-cost-sa').value='';document.getElementById('fin-cost-ticket').value='';document.getElementById('fin-cost-payment').value='Não solicitado';document.getElementById('fin-cost-responsible').value='';document.getElementById('fin-cost-notes').value='';
-  populateFinanceCostOrders();document.getElementById('finance-cost-modal').classList.add('active');
+  document.getElementById('fin-cost-modal-title').textContent=financeEditingCostId?'Editar lançamento de despesa':'＋ Lançar despesa / regularização';
+  document.getElementById('fin-cost-type').value='Item do almoxarifado (estoque)';document.getElementById('fin-cost-necessity').value='Estoque';document.getElementById('fin-cost-code').value='';document.getElementById('fin-cost-description').value='';document.getElementById('fin-cost-quantity').value='1';document.getElementById('fin-cost-unit').value='';document.getElementById('fin-cost-supplier').value='';document.getElementById('fin-cost-date').value=hojeLocal();document.getElementById('fin-cost-sc').value='';document.getElementById('fin-cost-org').value='';document.getElementById('fin-cost-sa').value='';document.getElementById('fin-cost-ticket').value='';document.getElementById('fin-cost-payment').value='Não aplicável';document.getElementById('fin-cost-responsible').value='';document.getElementById('fin-cost-notes').value='';
+  updateFinanceCostTypeFields();populateFinanceCostOrders();
+  if(financeEditingCostId){
+    const x=financeCosts.find(c=>Number(c.id)===financeEditingCostId);if(!x)return;
+    document.getElementById('fin-cost-machine').value=String(x.machine_id);populateFinanceCostOrders();
+    document.getElementById('fin-cost-order').value=String(x.order_id);document.getElementById('fin-cost-type').value=x.cost_type||'Outros';updateFinanceCostTypeFields();
+    document.getElementById('fin-cost-necessity').value=x.necessity||'Solicitação';document.getElementById('fin-cost-code').value=x.protheus_code||'';document.getElementById('fin-cost-description').value=x.description||'';document.getElementById('fin-cost-quantity').value=x.quantity||1;document.getElementById('fin-cost-unit').value=x.unit_cost??0;document.getElementById('fin-cost-supplier').value=x.supplier||'';document.getElementById('fin-cost-date').value=x.cost_date||hojeLocal();document.getElementById('fin-cost-sc').value=x.sc_number||'';document.getElementById('fin-cost-org').value=x.org_number||'';document.getElementById('fin-cost-sa').value=x.sa_number||'';document.getElementById('fin-cost-ticket').value=x.payment_ticket||'';document.getElementById('fin-cost-payment').value=x.payment_status||'Não solicitado';document.getElementById('fin-cost-responsible').value=x.responsible||'';document.getElementById('fin-cost-notes').value=x.notes||'';
+  }
+  document.getElementById('finance-cost-modal').classList.add('active');
 }
 function populateFinanceCostOrders(){
   const machineId=Number(document.getElementById('fin-cost-machine')?.value||0);
@@ -3619,11 +3718,33 @@ async function saveFinanceCost(e){
   if(!machineId||!orderId)return alert('Selecione a máquina e a OS relacionada.');
   if(!(quantity>0)||!(unit>=0))return alert('Informe quantidade e valor unitário válidos.');
   const order=financeOrders.find(x=>Number(x.id)===orderId&&Number(x.machine_id)===machineId);if(!order)return alert('A OS selecionada não pertence à máquina informada.');
-  const paymentStatus=document.getElementById('fin-cost-payment').value;
-  const row={machine_id:machineId,order_id:orderId,cost_type:document.getElementById('fin-cost-type').value,necessity:document.getElementById('fin-cost-necessity').value,protheus_code:document.getElementById('fin-cost-code').value.trim(),description:document.getElementById('fin-cost-description').value.trim(),quantity,unit_cost:unit,total_cost:Math.round(quantity*unit*100)/100,supplier:document.getElementById('fin-cost-supplier').value.trim()||null,cost_date:document.getElementById('fin-cost-date').value,sc_number:document.getElementById('fin-cost-sc').value.trim()||null,org_number:document.getElementById('fin-cost-org').value.trim()||null,sa_number:document.getElementById('fin-cost-sa').value.trim()||null,payment_ticket:document.getElementById('fin-cost-ticket').value.trim()||null,payment_status:paymentStatus,payment_requested_at:paymentStatus!=='Não solicitado'?hojeLocal():null,paid_at:paymentStatus==='Pago'?hojeLocal():null,responsible:document.getElementById('fin-cost-responsible').value.trim()||null,notes:document.getElementById('fin-cost-notes').value.trim()||null,protheus_check_status:'A conferir'};
-  const {error}=await supabaseClient.from('finance_costs').insert(row);
+  const costType=document.getElementById('fin-cost-type').value;
+  const stock=financeIsStockItem(costType);
+  const necessity=stock?'Estoque':document.getElementById('fin-cost-necessity').value;
+  const paymentStatus=stock?'Não aplicável':document.getElementById('fin-cost-payment').value;
+  const protheusCode=document.getElementById('fin-cost-code').value.trim();
+  if(!protheusCode)return alert(stock?'Informe o código do material no Protheus.':'Informe o código enviado na solicitação ou regularização.');
+  const existing=financeEditingCostId?financeCosts.find(c=>Number(c.id)===Number(financeEditingCostId)):null;
+  const codeChanged=existing&&(String(existing.protheus_code||'')!==protheusCode||Number(existing.order_id)!==orderId);
+  const row={machine_id:machineId,order_id:orderId,cost_type:costType,necessity,protheus_code:protheusCode,description:document.getElementById('fin-cost-description').value.trim(),quantity,unit_cost:unit,total_cost:Math.round(quantity*unit*100)/100,supplier:document.getElementById('fin-cost-supplier').value.trim()||null,cost_date:document.getElementById('fin-cost-date').value,sc_number:stock?null:(document.getElementById('fin-cost-sc').value.trim()||null),org_number:stock?null:(document.getElementById('fin-cost-org').value.trim()||null),sa_number:stock?null:(document.getElementById('fin-cost-sa').value.trim()||null),payment_ticket:stock?null:(document.getElementById('fin-cost-ticket').value.trim()||null),payment_status:paymentStatus,payment_requested_at:!stock&&paymentStatus!=='Não solicitado'?(existing?.payment_requested_at||hojeLocal()):null,paid_at:!stock&&paymentStatus==='Pago'?(existing?.paid_at||hojeLocal()):null,responsible:document.getElementById('fin-cost-responsible').value.trim()||null,notes:document.getElementById('fin-cost-notes').value.trim()||null,protheus_check_status:stock?'A conferir':(codeChanged?'A conferir':(existing?.protheus_check_status||'A conferir')),protheus_checked_at:stock||codeChanged?null:(existing?.protheus_checked_at||null)};
+  let error;
+  if(financeEditingCostId)({error}=await supabaseClient.from('finance_costs').update(row).eq('id',financeEditingCostId));
+  else ({error}=await supabaseClient.from('finance_costs').insert(row));
   if(error)return alert('Não foi possível salvar a despesa: '+error.message);
-  closeFinanceModal('finance-cost-modal');await loadFinanceControl();openFinanceMachineDetail(machineId);
+  financeEditingCostId=null;closeFinanceModal('finance-cost-modal');await loadFinanceControl();openFinanceMachineDetail(machineId);
+}
+function editFinanceCost(id){
+  if(!isAdmin)return alert('Somente o administrador pode editar despesas.');
+  const x=financeCosts.find(c=>Number(c.id)===Number(id));if(!x)return;
+  openFinanceCostModal(Number(x.machine_id),Number(x.id));
+}
+async function deleteFinanceCost(id){
+  if(!isAdmin)return alert('Somente o administrador pode excluir despesas.');
+  const x=financeCosts.find(c=>Number(c.id)===Number(id));if(!x)return;
+  if(!confirm(`Excluir o lançamento "${x.description}" no valor de ${financeMoney(x.total_cost)}? Esta ação não pode ser desfeita.`))return;
+  const {error}=await supabaseClient.from('finance_costs').delete().eq('id',id);
+  if(error)return alert('Não foi possível excluir o lançamento: '+error.message);
+  await loadFinanceControl();if(financeCurrentMachineId)openFinanceMachineDetail(financeCurrentMachineId);
 }
 function openFinanceMachineDetail(id){
   const m=financeMachines.find(x=>Number(x.id)===Number(id));if(!m)return;
@@ -3631,31 +3752,38 @@ function openFinanceMachineDetail(id){
   document.getElementById('fin-detail-title').textContent='N.P. '+m.np+' • '+m.description+(m.customer?' • '+m.customer:'');
   const orders=financeOrders.filter(x=>Number(x.machine_id)===Number(id));
   const costs=financeCosts.filter(x=>Number(x.machine_id)===Number(id));
-  document.getElementById('fin-detail-os-rows').innerHTML=orders.map(o=>`<tr><td><strong>${financeEsc(o.order_number)}</strong></td><td>${financeEsc(o.order_type)}</td><td>${financeEsc(o.customer||o.origin||'-')}</td><td>${financeEsc(o.opening_date||'-')}</td><td>${financePill(o.status)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;padding:18px">Nenhuma OS cadastrada.</td></tr>';
+  document.getElementById('fin-detail-os-rows').innerHTML=orders.map(o=>`<tr><td><strong>${financeEsc(o.order_number)}</strong></td><td>${financeEsc(o.order_type)}</td><td>${financeEsc(o.customer||o.origin||'-')}</td><td>${financeEsc(o.opening_date||'-')}</td><td>${financePill(o.status)}</td><td><div class="finance-row-actions"><button type="button" class="btn btn-secondary btn-small" onclick="editFinanceOS(${Number(o.id)})">Editar</button><button type="button" class="btn btn-danger btn-small" onclick="deleteFinanceOS(${Number(o.id)})">Excluir</button></div></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:18px">Nenhuma OS cadastrada.</td></tr>';
   document.getElementById('fin-detail-cost-rows').innerHTML=costs.map(x=>{
     const os=orders.find(o=>Number(o.id)===Number(x.order_id));
-    const ck=x.protheus_check_status||'A conferir';
+    const stock=financeIsStockItem(x);
+    const needsCheck=financeNeedsProtheusCheck(x);
+    const checked=(x.protheus_check_status||'A conferir')==='Consta na OS';
     const pay=x.payment_status||'Não solicitado';
-    return `<tr><td>${financeEsc(x.cost_date||'-')}</td><td>${financeEsc(os?.order_number||'-')}<div class="finance-muted">${financeEsc(os?.order_type||'')}</div></td><td>${financeEsc(x.necessity||'-')}<div class="finance-muted">${financeEsc(x.cost_type||'')}</div></td><td><strong>${financeEsc(x.protheus_code||'-')}</strong><div class="finance-muted">Encontrado: ${financeEsc(x.protheus_found_code||'-')}</div></td><td>${financeEsc(x.description)}<div class="finance-muted">${financeEsc(x.supplier||'')}</div></td><td class="money">${financeMoney(x.total_cost)}</td><td>SC ${financeEsc(x.sc_number||'-')}<br>ORG ${financeEsc(x.org_number||'-')}<br>SA ${financeEsc(x.sa_number||'-')}</td><td>${financeEsc(x.payment_ticket||'Sem chamado')}<br>${financePill(pay)}</td><td>${financePill(ck)}${x.protheus_checked_at?`<div class="finance-muted">${financeEsc(x.protheus_checked_at)}</div>`:''}</td><td><div class="finance-row-actions"><button type="button" class="btn btn-secondary btn-small" onclick="checkFinanceProtheusCode(${Number(x.id)})">Conferir código</button><button type="button" class="btn btn-secondary btn-small" onclick="updateFinancePayment(${Number(x.id)})">Pagamento</button></div></td></tr>`;
+    const references=stock?'Origem: estoque do almoxarifado':`SC ${financeEsc(x.sc_number||'-')}<br>ORG ${financeEsc(x.org_number||'-')}<br>SA ${financeEsc(x.sa_number||'-')}`;
+    const paymentCell=stock?'Não se aplica':`${financeEsc(x.payment_ticket||'Sem chamado')}<br>${financePill(pay)}`;
+    const paymentAction=stock?'':`<button type="button" class="btn btn-secondary btn-small" onclick="updateFinancePayment(${Number(x.id)})">Pagamento</button>`;
+    const codeCell=stock?`<strong>${financeEsc(x.protheus_code||'-')}</strong><div class="finance-muted">Código do item em estoque</div>`:needsCheck?`<strong>${financeEsc(x.protheus_code||'-')}</strong>`:'Não exige conferência';
+    const checkCell=stock?'Não se aplica':needsCheck?(checked?financePill('OK'):financePill('Aguardando OK')):'Não se aplica';
+    const checkAction=needsCheck&&!checked?`<button type="button" class="btn btn-primary btn-small" onclick="markFinanceProtheusOk(${Number(x.id)})">Marcar OK</button>`:'';
+    const editAction=`<button type="button" class="btn btn-secondary btn-small" onclick="editFinanceCost(${Number(x.id)})">Editar</button>`;
+    const deleteAction=`<button type="button" class="btn btn-danger btn-small" onclick="deleteFinanceCost(${Number(x.id)})">Excluir</button>`;
+    return `<tr><td>${financeEsc(x.cost_date||'-')}</td><td>${financeEsc(os?.order_number||'-')}<div class="finance-muted">${financeEsc(os?.order_type||'')}</div></td><td>${financeEsc(x.necessity||'-')}<div class="finance-muted">${financeEsc(x.cost_type||'')}</div></td><td>${codeCell}</td><td>${financeEsc(x.description)}<div class="finance-muted">${financeEsc(x.supplier||'')}</div></td><td class="money">${financeMoney(x.total_cost)}</td><td>${references}</td><td>${paymentCell}</td><td>${checkCell}${!stock&&checked&&x.protheus_checked_at?`<div class="finance-muted">${financeEsc(x.protheus_checked_at)}</div>`:''}</td><td><div class="finance-row-actions">${editAction}${deleteAction}${checkAction}${paymentAction}</div></td></tr>`;
   }).join('')||'<tr><td colspan="10" style="text-align:center;padding:18px">Nenhuma despesa lançada para esta máquina.</td></tr>';
   document.getElementById('finance-detail-modal').classList.add('active');
 }
-async function checkFinanceProtheusCode(id){
-  if(!isAdmin)return alert('Somente o administrador pode atualizar a conferência.');
+async function markFinanceProtheusOk(id){
+  if(!isAdmin)return alert('Somente o administrador pode marcar o item como OK.');
   const x=financeCosts.find(v=>Number(v.id)===Number(id));if(!x)return;
-  const found=prompt('Código que aparece na lista “Insumos Realizados” da OS no Protheus.\nCódigo enviado na SC/ORG/SA: '+x.protheus_code+'\n\nDigite o código encontrado. Deixe vazio se não encontrou:','');
-  if(found===null)return;
-  const value=found.trim();
-  const status=value&&financeCodeNorm(value)===financeCodeNorm(x.protheus_code)?'Consta na OS':'Não consta na OS';
-  const patch={protheus_found_code:value||null,protheus_check_status:status,protheus_checked_at:hojeLocal()};
-  const {error}=await supabaseClient.from('finance_costs').update(patch).eq('id',id);
-  if(error)return alert('Erro ao salvar conferência: '+error.message);
+  if(!financeNeedsProtheusCheck(x))return alert('Este lançamento não exige conferência no Protheus.');
+  if((x.protheus_check_status||'A conferir')==='Consta na OS')return;
+  const {error}=await supabaseClient.from('finance_costs').update({protheus_check_status:'Consta na OS',protheus_found_code:null,protheus_checked_at:hojeLocal()}).eq('id',id);
+  if(error)return alert('Erro ao marcar o item como OK: '+error.message);
   await loadFinanceControl();openFinanceMachineDetail(financeCurrentMachineId);
-  alert(status==='Consta na OS'?'Código confirmado na OS do Protheus.':'Código registrado como não localizado na OS.');
 }
 async function updateFinancePayment(id){
   if(!isAdmin)return alert('Somente o administrador pode atualizar pagamentos.');
   const x=financeCosts.find(v=>Number(v.id)===Number(id));if(!x)return;
+  if(financeIsStockItem(x))return alert('Este lançamento é consumo de item que já estava no estoque. Não possui chamado nem controle de pagamento.');
   const ticket=prompt('Número do chamado de pagamento aberto pelo almoxarifado:',x.payment_ticket||'');if(ticket===null)return;
   const valid=['Não solicitado','Chamado aberto','Em aprovação','Aprovado','Pago','Pendente / devolvido'];
   const status=prompt('Situação do pagamento:\n'+valid.join(' | '),x.payment_status||'Não solicitado');if(status===null)return;
