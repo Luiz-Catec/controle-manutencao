@@ -1564,6 +1564,7 @@
                         <th>Setor</th>
                         <th>Observações</th>
                         <th>Laudos/PDF</th>
+                        <th>OS / Custos</th>
                         <th>Ações</th>
                     </tr>
                 </thead>
@@ -2219,6 +2220,7 @@
                         <td>${escapeHtml(machine.setor)}</td>
                         <td><div class="obs-preview" title="${escapeHtml(machine.observacoes)}">${escapeHtml(machine.observacoes) || '-'}</div></td>
                         <td>${renderDocuments(machine)}</td>
+                        <td><button class="btn btn-secondary btn-small" onclick="openMachineFinance(${machine.id})">📋 OS / Custos</button></td>
                         <td>
                             <div class="actions">
                                 <button class="icon-btn" onclick="editMachine(${machine.id})" title="Editar">
@@ -2889,7 +2891,118 @@
         function baixarEmlSaida(para,assunto,html,nome){
             const b64=t=>btoa(unescape(encodeURIComponent(t)));
             const quebra=t=>t.replace(/.{1,76}/g,'$&\r\n');
-            const eml=['To: '+para,'Subject: =?UTF-8?B?'+b64(assunto)+'?=','X-Unsent: 1','MIME-Version: 1.0','Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',quebra(b64('<html><body>'+html+'</body></html>'))].join('\r\n');
+            const eml=['To: '+para,'Subject: =?UTF-8?B?'+b64(assunto)+'?=','X-Unsent: 1','MIME-Version: 1.0','Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',quebra(b64('<html><body>'+html+'
+<!-- Gestão de Ordens de Serviço e custos por máquina -->
+<div id="machine-finance-modal" class="modal" style="z-index:1200">
+  <div class="modal-content" style="max-width:1100px">
+    <div class="modal-header">
+      <div><h2>📋 OS e custos da máquina</h2><div id="mf-machine-title" style="color:#676879;font-size:13px"></div></div>
+      <button class="close-btn" onclick="closeMachineFinance()">&times;</button>
+    </div>
+    <div class="stats-grid" style="grid-template-columns:repeat(3,minmax(140px,1fr));margin-bottom:18px">
+      <div class="stat-card total"><div class="stat-label">OS cadastradas</div><div class="stat-value" id="mf-os-count">0</div></div>
+      <div class="stat-card vence-breve"><div class="stat-label">Itens lançados</div><div class="stat-value" id="mf-item-count">0</div></div>
+      <div class="stat-card atrasadas"><div class="stat-label">Custo acumulado</div><div class="stat-value" id="mf-total-cost" style="font-size:25px">R$ 0,00</div></div>
+    </div>
+    <div id="mf-admin-forms">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
+        <section style="border:1px solid #e6e9f2;border-radius:12px;padding:16px">
+          <h3 style="color:#1b2a4a;margin-bottom:12px">＋ Nova Ordem de Serviço</h3>
+          <form id="mf-os-form" onsubmit="saveMachineOS(event)">
+            <div class="form-group"><label>Número da OS *</label><input id="mf-os-number" required placeholder="Ex.: OS-000123"></div>
+            <div class="form-group"><label>Descrição do serviço *</label><textarea id="mf-os-desc" required placeholder="Descreva o serviço"></textarea></div>
+            <div class="form-group"><label>Técnico responsável</label><input id="mf-os-tech" placeholder="Nome do técnico"></div>
+            <div class="form-group"><label>Data de abertura</label><input id="mf-os-date" type="date" required></div>
+            <div class="form-group"><label>Situação</label><select id="mf-os-status"><option>Aberta</option><option>Em andamento</option><option>Concluída</option></select></div>
+            <button class="btn btn-primary" type="submit">Salvar OS</button>
+          </form>
+        </section>
+        <section style="border:1px solid #e6e9f2;border-radius:12px;padding:16px">
+          <h3 style="color:#1b2a4a;margin-bottom:12px">＋ Lançar retirada do almoxarifado</h3>
+          <form id="mf-cost-form" onsubmit="saveMachineCost(event)">
+            <div class="form-group"><label>OS relacionada</label><select id="mf-cost-os"><option value="">Sem OS vinculada</option></select></div>
+            <div class="form-group"><label>Descrição do item *</label><input id="mf-cost-item" required placeholder="Nome da peça/material"></div>
+            <div class="form-group"><label>Código / PN</label><input id="mf-cost-pn" placeholder="Código da peça"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div class="form-group"><label>Quantidade *</label><input id="mf-cost-qty" type="number" min="0.001" step="0.001" value="1" required></div>
+              <div class="form-group"><label>Valor unitário (R$) *</label><input id="mf-cost-unit" type="number" min="0" step="0.01" required placeholder="0,00"></div>
+            </div>
+            <div class="form-group"><label>Data da retirada</label><input id="mf-cost-date" type="date" required></div>
+            <div class="form-group"><label>Responsável pela retirada</label><input id="mf-cost-person" placeholder="Nome"></div>
+            <div class="form-group"><label>Observação</label><textarea id="mf-cost-notes" placeholder="Opcional"></textarea></div>
+            <button class="btn btn-primary" type="submit">Registrar custo</button>
+          </form>
+        </section>
+      </div>
+    </div>
+    <h3 style="margin:22px 0 10px;color:#1b2a4a">Ordens de Serviço</h3>
+    <div style="overflow:auto"><table><thead><tr><th>OS</th><th>Abertura</th><th>Descrição</th><th>Técnico</th><th>Situação</th></tr></thead><tbody id="mf-os-rows"></tbody></table></div>
+    <h3 style="margin:22px 0 10px;color:#1b2a4a">Histórico de itens e custos</h3>
+    <div style="overflow:auto"><table><thead><tr><th>Data</th><th>OS</th><th>Item</th><th>PN</th><th>Qtd.</th><th>Unitário</th><th>Total</th><th>Responsável</th></tr></thead><tbody id="mf-cost-rows"></tbody></table></div>
+    <div class="form-actions"><button class="btn btn-secondary" onclick="closeMachineFinance()">Fechar</button></div>
+  </div>
+</div>
+<script>
+let mfMachineId = null;
+let mfOrders = [];
+let mfCosts = [];
+const mfMoney = n => Number(n || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+async function openMachineFinance(id) {
+  const m = machines.find(x => Number(x.id) === Number(id));
+  if (!m) return;
+  mfMachineId = Number(id);
+  document.getElementById('mf-machine-title').textContent = 'N.P. ' + m.np + ' • ' + (typeof descreverNP === 'function' ? descreverNP(m.np) : '');
+  document.getElementById('mf-os-date').value = hojeLocal();
+  document.getElementById('mf-cost-date').value = hojeLocal();
+  document.getElementById('mf-admin-forms').style.display = isAdmin ? 'block' : 'none';
+  document.getElementById('machine-finance-modal').classList.add('active');
+  await loadMachineFinance();
+}
+function closeMachineFinance(){ document.getElementById('machine-finance-modal').classList.remove('active'); mfMachineId=null; }
+async function loadMachineFinance(){
+  if (!mfMachineId) return;
+  const [o,c] = await Promise.all([
+    supabaseClient.from('maintenance_orders').select('*').eq('machine_id',mfMachineId).order('created_at',{ascending:false}),
+    supabaseClient.from('maintenance_costs').select('*').eq('machine_id',mfMachineId).order('withdrawal_date',{ascending:false})
+  ]);
+  if(o.error || c.error){ alert('Não foi possível carregar OS/custos. Confira se executou o SQL de configuração no Supabase. ' + (o.error?.message || c.error?.message || '')); return; }
+  mfOrders=o.data||[]; mfCosts=c.data||[];
+  renderMachineFinance();
+}
+function renderMachineFinance(){
+  const esc=escapeHtml;
+  document.getElementById('mf-os-count').textContent=mfOrders.length;
+  document.getElementById('mf-item-count').textContent=mfCosts.reduce((n,x)=>n+Number(x.quantity||0),0);
+  document.getElementById('mf-total-cost').textContent=mfMoney(mfCosts.reduce((n,x)=>n+Number(x.total_cost||0),0));
+  document.getElementById('mf-os-rows').innerHTML=mfOrders.map(o=>`<tr><td><strong>${esc(o.os_number)}</strong></td><td>${esc(o.opening_date||'-')}</td><td>${esc(o.description)}</td><td>${esc(o.technician||'-')}</td><td>${esc(o.status)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;padding:20px">Nenhuma OS cadastrada.</td></tr>';
+  document.getElementById('mf-cost-rows').innerHTML=mfCosts.map(x=>`<tr><td>${esc(x.withdrawal_date||'-')}</td><td>${esc(mfOrders.find(o=>o.id===x.order_id)?.os_number||'-')}</td><td>${esc(x.item_description)}</td><td>${esc(x.part_number||'-')}</td><td>${Number(x.quantity)}</td><td>${mfMoney(x.unit_cost)}</td><td><strong>${mfMoney(x.total_cost)}</strong></td><td>${esc(x.responsible||'-')}</td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:20px">Nenhuma retirada lançada.</td></tr>';
+  const sel=document.getElementById('mf-cost-os'); const old=sel.value;
+  sel.innerHTML='<option value="">Sem OS vinculada</option>'+mfOrders.map(o=>`<option value="${o.id}">${esc(o.os_number)} — ${esc(o.status)}</option>`).join('');
+  if(old) sel.value=old;
+}
+async function saveMachineOS(e){
+  e.preventDefault(); if(!isAdmin || !mfMachineId) return;
+  const m=machines.find(x=>x.id===mfMachineId);
+  const row={machine_id:mfMachineId,np:m.np,os_number:document.getElementById('mf-os-number').value.trim(),description:document.getElementById('mf-os-desc').value.trim(),technician:document.getElementById('mf-os-tech').value.trim()||null,opening_date:document.getElementById('mf-os-date').value,status:document.getElementById('mf-os-status').value};
+  const {error}=await supabaseClient.from('maintenance_orders').insert(row);
+  if(error) return alert('Erro ao salvar OS: '+error.message);
+  document.getElementById('mf-os-form').reset(); document.getElementById('mf-os-date').value=hojeLocal();
+  await loadMachineFinance(); alert('OS cadastrada com sucesso.');
+}
+async function saveMachineCost(e){
+  e.preventDefault(); if(!isAdmin || !mfMachineId) return;
+  const m=machines.find(x=>x.id===mfMachineId);
+  const qty=Number(document.getElementById('mf-cost-qty').value), unit=Number(document.getElementById('mf-cost-unit').value);
+  if(!(qty>0) || !(unit>=0)) return alert('Informe quantidade e valor unitário válidos.');
+  const row={machine_id:mfMachineId,np:m.np,order_id:document.getElementById('mf-cost-os').value||null,item_description:document.getElementById('mf-cost-item').value.trim(),part_number:document.getElementById('mf-cost-pn').value.trim()||null,quantity:qty,unit_cost:unit,total_cost:Math.round(qty*unit*100)/100,withdrawal_date:document.getElementById('mf-cost-date').value,responsible:document.getElementById('mf-cost-person').value.trim()||null,notes:document.getElementById('mf-cost-notes').value.trim()||null};
+  const {error}=await supabaseClient.from('maintenance_costs').insert(row);
+  if(error) return alert('Erro ao registrar custo: '+error.message);
+  document.getElementById('mf-cost-form').reset(); document.getElementById('mf-cost-qty').value='1'; document.getElementById('mf-cost-date').value=hojeLocal();
+  await loadMachineFinance(); alert('Retirada registrada e custo atualizado.');
+}
+</script>
+
+</body></html>'))].join('\r\n');
             const a=document.createElement('a');
             a.href=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));
             a.download='saida-'+String(nome||'maquina').replace(/[^\w.-]+/g,'_')+'.eml';
@@ -3360,5 +3473,116 @@
         });
     })();
     </script>
+
+<!-- Gestão de Ordens de Serviço e custos por máquina -->
+<div id="machine-finance-modal" class="modal" style="z-index:1200">
+  <div class="modal-content" style="max-width:1100px">
+    <div class="modal-header">
+      <div><h2>📋 OS e custos da máquina</h2><div id="mf-machine-title" style="color:#676879;font-size:13px"></div></div>
+      <button class="close-btn" onclick="closeMachineFinance()">&times;</button>
+    </div>
+    <div class="stats-grid" style="grid-template-columns:repeat(3,minmax(140px,1fr));margin-bottom:18px">
+      <div class="stat-card total"><div class="stat-label">OS cadastradas</div><div class="stat-value" id="mf-os-count">0</div></div>
+      <div class="stat-card vence-breve"><div class="stat-label">Itens lançados</div><div class="stat-value" id="mf-item-count">0</div></div>
+      <div class="stat-card atrasadas"><div class="stat-label">Custo acumulado</div><div class="stat-value" id="mf-total-cost" style="font-size:25px">R$ 0,00</div></div>
+    </div>
+    <div id="mf-admin-forms">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
+        <section style="border:1px solid #e6e9f2;border-radius:12px;padding:16px">
+          <h3 style="color:#1b2a4a;margin-bottom:12px">＋ Nova Ordem de Serviço</h3>
+          <form id="mf-os-form" onsubmit="saveMachineOS(event)">
+            <div class="form-group"><label>Número da OS *</label><input id="mf-os-number" required placeholder="Ex.: OS-000123"></div>
+            <div class="form-group"><label>Descrição do serviço *</label><textarea id="mf-os-desc" required placeholder="Descreva o serviço"></textarea></div>
+            <div class="form-group"><label>Técnico responsável</label><input id="mf-os-tech" placeholder="Nome do técnico"></div>
+            <div class="form-group"><label>Data de abertura</label><input id="mf-os-date" type="date" required></div>
+            <div class="form-group"><label>Situação</label><select id="mf-os-status"><option>Aberta</option><option>Em andamento</option><option>Concluída</option></select></div>
+            <button class="btn btn-primary" type="submit">Salvar OS</button>
+          </form>
+        </section>
+        <section style="border:1px solid #e6e9f2;border-radius:12px;padding:16px">
+          <h3 style="color:#1b2a4a;margin-bottom:12px">＋ Lançar retirada do almoxarifado</h3>
+          <form id="mf-cost-form" onsubmit="saveMachineCost(event)">
+            <div class="form-group"><label>OS relacionada</label><select id="mf-cost-os"><option value="">Sem OS vinculada</option></select></div>
+            <div class="form-group"><label>Descrição do item *</label><input id="mf-cost-item" required placeholder="Nome da peça/material"></div>
+            <div class="form-group"><label>Código / PN</label><input id="mf-cost-pn" placeholder="Código da peça"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div class="form-group"><label>Quantidade *</label><input id="mf-cost-qty" type="number" min="0.001" step="0.001" value="1" required></div>
+              <div class="form-group"><label>Valor unitário (R$) *</label><input id="mf-cost-unit" type="number" min="0" step="0.01" required placeholder="0,00"></div>
+            </div>
+            <div class="form-group"><label>Data da retirada</label><input id="mf-cost-date" type="date" required></div>
+            <div class="form-group"><label>Responsável pela retirada</label><input id="mf-cost-person" placeholder="Nome"></div>
+            <div class="form-group"><label>Observação</label><textarea id="mf-cost-notes" placeholder="Opcional"></textarea></div>
+            <button class="btn btn-primary" type="submit">Registrar custo</button>
+          </form>
+        </section>
+      </div>
+    </div>
+    <h3 style="margin:22px 0 10px;color:#1b2a4a">Ordens de Serviço</h3>
+    <div style="overflow:auto"><table><thead><tr><th>OS</th><th>Abertura</th><th>Descrição</th><th>Técnico</th><th>Situação</th></tr></thead><tbody id="mf-os-rows"></tbody></table></div>
+    <h3 style="margin:22px 0 10px;color:#1b2a4a">Histórico de itens e custos</h3>
+    <div style="overflow:auto"><table><thead><tr><th>Data</th><th>OS</th><th>Item</th><th>PN</th><th>Qtd.</th><th>Unitário</th><th>Total</th><th>Responsável</th></tr></thead><tbody id="mf-cost-rows"></tbody></table></div>
+    <div class="form-actions"><button class="btn btn-secondary" onclick="closeMachineFinance()">Fechar</button></div>
+  </div>
+</div>
+<script>
+let mfMachineId = null;
+let mfOrders = [];
+let mfCosts = [];
+const mfMoney = n => Number(n || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+async function openMachineFinance(id) {
+  const m = machines.find(x => Number(x.id) === Number(id));
+  if (!m) return;
+  mfMachineId = Number(id);
+  document.getElementById('mf-machine-title').textContent = 'N.P. ' + m.np + ' • ' + (typeof descreverNP === 'function' ? descreverNP(m.np) : '');
+  document.getElementById('mf-os-date').value = hojeLocal();
+  document.getElementById('mf-cost-date').value = hojeLocal();
+  document.getElementById('mf-admin-forms').style.display = isAdmin ? 'block' : 'none';
+  document.getElementById('machine-finance-modal').classList.add('active');
+  await loadMachineFinance();
+}
+function closeMachineFinance(){ document.getElementById('machine-finance-modal').classList.remove('active'); mfMachineId=null; }
+async function loadMachineFinance(){
+  if (!mfMachineId) return;
+  const [o,c] = await Promise.all([
+    supabaseClient.from('maintenance_orders').select('*').eq('machine_id',mfMachineId).order('created_at',{ascending:false}),
+    supabaseClient.from('maintenance_costs').select('*').eq('machine_id',mfMachineId).order('withdrawal_date',{ascending:false})
+  ]);
+  if(o.error || c.error){ alert('Não foi possível carregar OS/custos. Confira se executou o SQL de configuração no Supabase. ' + (o.error?.message || c.error?.message || '')); return; }
+  mfOrders=o.data||[]; mfCosts=c.data||[];
+  renderMachineFinance();
+}
+function renderMachineFinance(){
+  const esc=escapeHtml;
+  document.getElementById('mf-os-count').textContent=mfOrders.length;
+  document.getElementById('mf-item-count').textContent=mfCosts.reduce((n,x)=>n+Number(x.quantity||0),0);
+  document.getElementById('mf-total-cost').textContent=mfMoney(mfCosts.reduce((n,x)=>n+Number(x.total_cost||0),0));
+  document.getElementById('mf-os-rows').innerHTML=mfOrders.map(o=>`<tr><td><strong>${esc(o.os_number)}</strong></td><td>${esc(o.opening_date||'-')}</td><td>${esc(o.description)}</td><td>${esc(o.technician||'-')}</td><td>${esc(o.status)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;padding:20px">Nenhuma OS cadastrada.</td></tr>';
+  document.getElementById('mf-cost-rows').innerHTML=mfCosts.map(x=>`<tr><td>${esc(x.withdrawal_date||'-')}</td><td>${esc(mfOrders.find(o=>o.id===x.order_id)?.os_number||'-')}</td><td>${esc(x.item_description)}</td><td>${esc(x.part_number||'-')}</td><td>${Number(x.quantity)}</td><td>${mfMoney(x.unit_cost)}</td><td><strong>${mfMoney(x.total_cost)}</strong></td><td>${esc(x.responsible||'-')}</td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:20px">Nenhuma retirada lançada.</td></tr>';
+  const sel=document.getElementById('mf-cost-os'); const old=sel.value;
+  sel.innerHTML='<option value="">Sem OS vinculada</option>'+mfOrders.map(o=>`<option value="${o.id}">${esc(o.os_number)} — ${esc(o.status)}</option>`).join('');
+  if(old) sel.value=old;
+}
+async function saveMachineOS(e){
+  e.preventDefault(); if(!isAdmin || !mfMachineId) return;
+  const m=machines.find(x=>x.id===mfMachineId);
+  const row={machine_id:mfMachineId,np:m.np,os_number:document.getElementById('mf-os-number').value.trim(),description:document.getElementById('mf-os-desc').value.trim(),technician:document.getElementById('mf-os-tech').value.trim()||null,opening_date:document.getElementById('mf-os-date').value,status:document.getElementById('mf-os-status').value};
+  const {error}=await supabaseClient.from('maintenance_orders').insert(row);
+  if(error) return alert('Erro ao salvar OS: '+error.message);
+  document.getElementById('mf-os-form').reset(); document.getElementById('mf-os-date').value=hojeLocal();
+  await loadMachineFinance(); alert('OS cadastrada com sucesso.');
+}
+async function saveMachineCost(e){
+  e.preventDefault(); if(!isAdmin || !mfMachineId) return;
+  const m=machines.find(x=>x.id===mfMachineId);
+  const qty=Number(document.getElementById('mf-cost-qty').value), unit=Number(document.getElementById('mf-cost-unit').value);
+  if(!(qty>0) || !(unit>=0)) return alert('Informe quantidade e valor unitário válidos.');
+  const row={machine_id:mfMachineId,np:m.np,order_id:document.getElementById('mf-cost-os').value||null,item_description:document.getElementById('mf-cost-item').value.trim(),part_number:document.getElementById('mf-cost-pn').value.trim()||null,quantity:qty,unit_cost:unit,total_cost:Math.round(qty*unit*100)/100,withdrawal_date:document.getElementById('mf-cost-date').value,responsible:document.getElementById('mf-cost-person').value.trim()||null,notes:document.getElementById('mf-cost-notes').value.trim()||null};
+  const {error}=await supabaseClient.from('maintenance_costs').insert(row);
+  if(error) return alert('Erro ao registrar custo: '+error.message);
+  document.getElementById('mf-cost-form').reset(); document.getElementById('mf-cost-qty').value='1'; document.getElementById('mf-cost-date').value=hojeLocal();
+  await loadMachineFinance(); alert('Retirada registrada e custo atualizado.');
+}
+</script>
+
 </body>
 </html>
